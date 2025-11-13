@@ -124,7 +124,7 @@ def module_relative_path(name: str) -> str:
     return os.path.join(os.path.dirname(__file__), name)
 
 
-# ToDo 1: load sonnets.json
+#todo1 load sonnets.json
 def load_sonnets() -> List[Dict[str, object]]:
     path = module_relative_path("sonnets.json")
     with open(path, "r", encoding="utf-8") as f:
@@ -136,7 +136,7 @@ CONFIG_DEFAULTS = {"highlight": True, "search_mode": "AND"}
 
 
 def load_config() -> Dict[str, object]:
-    """ToDo 2: Read config.json if present, otherwise fall back to CONFIG_DEFAULTS."""
+    #todo2
     path = module_relative_path("config.json")
     if not os.path.exists(path):
         return dict(CONFIG_DEFAULTS)
