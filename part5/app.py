@@ -15,17 +15,16 @@ import json
 import os
 from .constants import BANNER, HELP
 
+
 def find_spans(text: str, pattern: str):
     """Return [(start, end), ...] for all (possibly overlapping) matches.
     Inputs should already be lowercased by the caller."""
-
     spans = []
-
-    for i in range(len(text)-len(pattern)+1):
-        if text[i:i+len(pattern)] == pattern:
+    for i in range(len(text) - len(pattern) + 1):
+        if text[i:i + len(pattern)] == pattern:
             spans.append((i, i + len(pattern)))
-
     return spans
+
 
 def ansi_highlight(text: str, spans):
     if not spans:
@@ -48,6 +47,7 @@ def ansi_highlight(text: str, spans):
     out.append(text[i:])
     return "".join(out)
 
+
 def search_sonnet(sonnet, query: str):
     title_raw = str(sonnet["title"])
     lines_raw = sonnet["lines"]  # list[str]
@@ -68,6 +68,7 @@ def search_sonnet(sonnet, query: str):
         "line_matches": line_matches,
         "matches": total,
     }
+
 
 def combine_results(result1, result2):
     # Start out by using result1 as the combined result
@@ -97,9 +98,12 @@ def combine_results(result1, result2):
     # Add all line matches we only found in result2
     combined["line_matches"].extend(lms_only_in_result2)
     # Sort all line matches by line no
-    combined["line_matches"] = sorted(combined["line_matches"], key=lambda lm: lm["line_no"])
+    combined["line_matches"] = sorted(
+        combined["line_matches"], key=lambda lm: lm["line_no"]
+    )
 
     return combined
+
 
 def print_results(query: str, results, highlight: bool):
     total_docs = len(results)
@@ -111,56 +115,57 @@ def print_results(query: str, results, highlight: bool):
         print(f"\n[{idx}/{total_docs}] {title_line}")
         for lm in r["line_matches"]:
             line_out = ansi_highlight(lm["text"], lm["spans"]) if highlight else lm["text"]
-            print(f"  [{lm["line_no"]:2}] {line_out}")
+            # fixed quotes here
+            print(f'  [{lm["line_no"]:2}] {line_out}')
 
 
 def module_relative_path(name: str) -> str:
-    """Return absolute path to sonnets.json sitting next to this module."""
+    """Return absolute path to files sitting next to this module."""
     return os.path.join(os.path.dirname(__file__), name)
 
-# Replace the placeholder function with code that opens part5/sonnets.json and loads it.
-# Keep the same in-memory structure as before: a list of dicts with keys "title" and "lines".
+
+# ToDo 1: load sonnets.json
 def load_sonnets() -> List[Dict[str, object]]:
-    """ToDo 1: Read part5/sonnets.json via file I/O and return the data.
+    path = module_relative_path("sonnets.json")
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    return data
 
-    Hints:
-      - Use module_relative_path(...) to get a filename relative to this module.
-      - Open the file with utf-8 encoding
-      - Use json.load(fileobj)
-    """
-    # BEGIN
-    return {}
-    # END
 
-CONFIG_DEFAULTS = { "highlight": True, "search_mode": "AND" }
+CONFIG_DEFAULTS = {"highlight": True, "search_mode": "AND"}
+
 
 def load_config() -> Dict[str, object]:
-    """ToDo 2: Read config.json if present, otherwise fall back to CONFIG_DEFAULTS.
+    """ToDo 2: Read config.json if present, otherwise fall back to CONFIG_DEFAULTS."""
+    path = module_relative_path("config.json")
+    if not os.path.exists(path):
+        return dict(CONFIG_DEFAULTS)
 
-    Requirements:
-      - Use module_relative_path(...) to get a filename relative to this module to read from
-      - Read with utf-8
-      - If the file does not exist, return CONFIG_DEFAULTS.
-      - If it exists, JSON-decode it and validate keys, falling back to the defaults in CONFIG_DEFAULTS for missing keys.
-    """
-    # BEGIN
-    return dict(CONFIG_DEFAULTS)
-    # END
+    with open(path, "r", encoding="utf-8") as f:
+        raw = json.load(f)
+
+    cfg = dict(CONFIG_DEFAULTS)
+
+    # validate highlight
+    if isinstance(raw.get("highlight"), bool):
+        cfg["highlight"] = raw["highlight"]
+
+    # validate search_mode
+    mode = raw.get("search_mode", "").upper()
+    if mode in ("AND", "OR"):
+        cfg["search_mode"] = mode
+
+    return cfg
+
 
 def save_config(cfg: Dict[str, object]) -> None:
-    """ToDo 3: Write cfg to config.json using json.dump (pretty-print it).
+    #todo3 pretty printing it
+    path = module_relative_path("config.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2, ensure_ascii=False)
 
-    Requirements:
-      - Use module_relative_path(...) to get a filename relative to this module to write to
-      - Write with utf-8
-      - Use indent=2 and ensure_ascii=False
-    """
-    # BEGIN
-    pass
-    # END
 
 def main() -> None:
-
     # Load the sonnets from the JSON file
     sonnets = load_sonnets()
 
@@ -169,6 +174,7 @@ def main() -> None:
 
     print(BANNER)
     print()  # blank line after banner
+
     while True:
         try:
             raw = input("> ").strip()
@@ -191,19 +197,26 @@ def main() -> None:
                 if len(parts) == 2 and parts[1].lower() in ("on", "off"):
                     config["highlight"] = (parts[1].lower() == "on")
                     print("Highlighting", "ON" if config["highlight"] else "OFF")
-                    # ToDo 3: Use save_config(...) to write the config.json file when the highlight setting changes
+                    save_config(config)
                 else:
                     print("Usage: :highlight on|off")
                 continue
 
-            # ToDo 0 - Copy (and adapt) your implementation of the search mode CLI from part 4 of the exercise
+            if raw.startswith(":search-mode"):
+                parts = raw.split()
+                if len(parts) == 2 and parts[1].lower() in ("and", "or"):
+                    config["search_mode"] = parts[1].upper()
+                    print("Search Mode set to", config["search_mode"])
+                    save_config(config)
+                else:
+                    print("Usage: :search-mode and|or")
+                continue
 
             print("Unknown command. Type :help for commands.")
             continue
 
         # query
         combined_results = []
-
         words = raw.split()
 
         for word in words:
@@ -211,25 +224,41 @@ def main() -> None:
             results = [search_sonnet(s, word) for s in sonnets]
 
             if not combined_results:
-                # No results yet. We store the first list of results in combined_results
-                combined_results = results
+                combined_results = results  #no results yet. storing it in the combined results variable.
             else:
-                # We have an additional result, we have to merge the two results: loop all sonnets
+                # looping through all the sonnets
                 for i in range(len(combined_results)):
-                    # Checking each sonnet individually
                     combined_result = combined_results[i]
                     result = results[i]
 
-                    # ToDo 0 - Copy your implementation of the search mode from part 4 of the exercise
+                    # AND / OR logic adapted to the search mode
                     if config["search_mode"] == "AND":
                         if combined_result["matches"] > 0 and result["matches"] > 0:
-                            # Only if we have matches in both results, we consider the sonnet (logical AND!)
                             combined_results[i] = combine_results(combined_result, result)
                         else:
-                            # Not in both. No match!
-                            combined_result["matches"] = 0
+                            combined_results[i] = {
+                                "title": combined_result["title"],
+                                "title_spans": [],
+                                "line_matches": [],
+                                "matches": 0,
+                            }
+                    else:  # OR
+                        if combined_result["matches"] > 0 and result["matches"] > 0:
+                            combined_results[i] = combine_results(combined_result, result)
+                        elif combined_result["matches"] > 0:
+                            combined_results[i] = combined_result
+                        elif result["matches"] > 0:
+                            combined_results[i] = result
+                        else:
+                            combined_results[i] = {
+                                "title": combined_result["title"],
+                                "title_spans": [],
+                                "line_matches": [],
+                                "matches": 0,
+                            }
 
         print_results(raw, combined_results, bool(config["highlight"]))
+
 
 if __name__ == "__main__":
     main()
